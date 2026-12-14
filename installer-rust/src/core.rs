@@ -574,6 +574,24 @@ const LARP_PATCH_SITES: &[(&[u8], &[u8])] = &[
 // ---------------------------------------------------------------------------
 // MiniXS / MiniVI exe license patch
 // ---------------------------------------------------------------------------
+/// (unpatched, patched) byte patterns for MiniXS/MiniVI v2.2.1
+/// executables. The license object scheme is unchanged, but the compiler
+/// merged the three license_for_package branches into one `cmovne` selection,
+/// so this build has two sites instead of four. Each pair must occur exactly
+/// once in the target binary.
+const MINIXS_PATCH_SITES_V221: &[(&[u8], &[u8])] = &[
+    // xstore: license_for_package offline tag -> valid tag.
+    (
+        &[0x48, 0x8D, 0x15, 0x57, 0xD7, 0xFB, 0x00],
+        &[0x48, 0x8D, 0x15, 0xDA, 0xD4, 0xFB, 0x00],
+    ),
+    // xstore: license_for_durables completion tail -> valid tag.
+    (
+        &[0x48, 0x8D, 0x0D, 0x42, 0xB1, 0xFB, 0x00],
+        &[0x48, 0x8D, 0x0D, 0xC5, 0xAE, 0xFB, 0x00],
+    ),
+];
+
 /// (unpatched, patched) byte patterns for MiniXS/MiniVI v2.1.2
 /// executables. The xstore layer hands out license results whose validity
 /// is a pointer to one of two static license objects: the valid one and the
@@ -629,10 +647,13 @@ const MINIXS_PATCH_SITES_V211: &[(&[u8], &[u8])] = &[
 ];
 
 /// Supported MiniXS/MiniVI builds, newest first. Each entry is a complete set
-/// of patch sites for one build; the set whose four patterns all match the
-/// target binary is used.
-const MINIXS_PATCH_SETS: &[&[(&[u8], &[u8])]] =
-    &[MINIXS_PATCH_SITES_V212, MINIXS_PATCH_SITES_V211];
+/// of patch sites for one build; the set whose patterns all match the target
+/// binary is used.
+const MINIXS_PATCH_SETS: &[&[(&[u8], &[u8])]] = &[
+    MINIXS_PATCH_SITES_V221,
+    MINIXS_PATCH_SITES_V212,
+    MINIXS_PATCH_SITES_V211,
+];
 
 /// Patch state of a bin folder's `larp.exe`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
