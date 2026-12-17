@@ -30,7 +30,7 @@ const CARD_RADIUS: f32 = 8.0;
 const STEPS: [(&str, &str); 3] = [
     (
         "Choose your game folder",
-        "Select the game folder or its bin folder with larp.exe, or the MiniXS folder.",
+        "Select the game folder or its bin folder with larp.exe, the MiniXS folder, or the Victory Bogdy build folder.",
     ),
     (
         "Pick your controller",
@@ -43,9 +43,11 @@ const STEPS: [(&str, &str); 3] = [
 ];
 
 const PICKER_TITLE: &str =
-    "Select your game folder or its bin folder (containing larp.exe), or the folder containing MiniXS.exe.";
+    "Select your game folder or its bin folder (containing larp.exe), the folder containing MiniXS.exe, or the Victory Bogdy build folder (containing victory-amd.exe).";
 
 const LARPCITY_NOTE: &str = "This folder uses the LarpCity runner. Setup also patches larp.exe (with a backup) so content unlocks on this build, plus controller support. Use Recovery → Restore original larp.exe to undo.";
+
+const VICTORY_NOTE: &str = "This folder uses the Victory Bogdy runner. Setup also patches the runner executable (with a backup) so packages and durables unlock on this build, plus controller support. Use Recovery → Restore original Victory exe to undo.";
 
 #[allow(dead_code)]
 enum ConfirmAction {
@@ -55,6 +57,7 @@ enum ConfirmAction {
     Disable { bin: PathBuf },
     RestoreLarpExe { bin: PathBuf },
     RestoreMinixsExe { bin: PathBuf },
+    RestoreVictoryExe { bin: PathBuf },
 }
 
 impl ConfirmAction {
@@ -97,6 +100,7 @@ pub struct InstallerApp {
     runner: core::RunnerKind,
     larp_state: core::LarpExeState,
     minixs_state: core::MiniXsExeState,
+    victory_state: core::VictoryBogdyExeState,
 }
 
 impl InstallerApp {
@@ -123,6 +127,7 @@ impl InstallerApp {
             runner: core::RunnerKind::Unknown,
             larp_state: core::LarpExeState::NoExe,
             minixs_state: core::MiniXsExeState::Unpatched,
+            victory_state: core::VictoryBogdyExeState::Unpatched,
         };
 
         if app.bin.is_none() {
@@ -143,6 +148,7 @@ impl InstallerApp {
                 self.runner = core::classify_runner(path);
                 self.larp_state = core::larp_exe_state(path);
                 self.minixs_state = core::minixs_exe_state(path);
+                self.victory_state = core::victory_bogdy_exe_state(path);
                 let text = path.display().to_string();
                 if self.bin_found_auto {
                     format!("{text}  (found automatically)")
@@ -155,6 +161,7 @@ impl InstallerApp {
                 self.runner = core::RunnerKind::Unknown;
                 self.larp_state = core::LarpExeState::NoExe;
                 self.minixs_state = core::MiniXsExeState::Unpatched;
+                self.victory_state = core::VictoryBogdyExeState::Unpatched;
                 "No folder selected".to_string()
             }
         };
@@ -182,6 +189,15 @@ impl InstallerApp {
                     "MiniXS/MiniVI runner — will patch exe"
                 } else {
                     "MiniXS/MiniVI runner (exe patch unavailable)"
+                }
+            }
+            core::RunnerKind::VictoryBogdy => {
+                if self.victory_state == core::VictoryBogdyExeState::Patched {
+                    "Victory Bogdy runner — exe already patched"
+                } else if self.victory_state == core::VictoryBogdyExeState::Unpatched {
+                    "Victory Bogdy runner — will patch the runner exe"
+                } else {
+                    "Victory Bogdy runner (exe patch unavailable)"
                 }
             }
             core::RunnerKind::Unknown => "Unrecognised build",
@@ -438,6 +454,9 @@ impl InstallerApp {
                                     {
                                         body.push_str(&format!("\n\n{LARPCITY_NOTE}"));
                                     }
+                                    if self.runner == core::RunnerKind::VictoryBogdy {
+                                        body.push_str(&format!("\n\n{VICTORY_NOTE}"));
+                                    }
                                     self.modal = Some(Modal::Confirm {
                                         title: "Confirm installation".to_string(),
                                         body,
@@ -512,6 +531,17 @@ impl InstallerApp {
                                         }
                                     }
                                 }
+                                if self.runner == core::RunnerKind::VictoryBogdy {
+                                    ui.add_space(8.0);
+                                    if ui
+                                        .add(secondary_button("Restore original Victory exe", Vec2::new(200.0, 36.0)))
+                                        .clicked()
+                                    {
+                                        if let Some(modal) = self.start_restore_victory_exe() {
+                                            self.modal = Some(modal);
+                                        }
+                                    }
+                                }
                             });
 
                             ui.add_space(12.0);
@@ -542,7 +572,7 @@ impl InstallerApp {
         );
         ui.add_space(4.0);
         ui.label(
-            RichText::new("Pick your game folder or its bin folder — e.g. …\\Larp or …\\Larp\\bin. MiniXS: pick the folder containing MiniXS.exe.")
+            RichText::new("Pick your game folder or its bin folder — e.g. …\\Larp or …\\Larp\\bin. MiniXS: pick the folder containing MiniXS.exe. Victory Bogdy: pick the version folder containing victory-amd.exe.")
                 .size(12.0)
                 .color(MUTED),
         );
@@ -667,10 +697,17 @@ impl InstallerApp {
                 core::MiniXsExeState::Unpatched => ("MiniXS/MiniVI runner — will patch exe", CYAN),
                 _ => ("MiniXS/MiniVI runner (exe patch unavailable)", AMBER),
             },
-            core::RunnerKind::Unknown => match self.larp_state {
-                core::LarpExeState::Patched => {
-                    ("LarpCity-style build — larp.exe patched", GREEN)
+            core::RunnerKind::VictoryBogdy => match self.victory_state {
+                core::VictoryBogdyExeState::Patched => {
+                    ("Victory Bogdy runner — exe patched", GREEN)
                 }
+                core::VictoryBogdyExeState::Unpatched => {
+                    ("Victory Bogdy runner — will patch the runner exe", CYAN)
+                }
+                _ => ("Victory Bogdy runner (exe patch unavailable)", AMBER),
+            },
+            core::RunnerKind::Unknown => match self.larp_state {
+                core::LarpExeState::Patched => ("LarpCity-style build — larp.exe patched", GREEN),
                 core::LarpExeState::Unpatched => {
                     ("LarpCity-style build — will patch larp.exe", VIOLET)
                 }
@@ -688,6 +725,18 @@ impl InstallerApp {
                 )
             } else {
                 (LARPCITY_NOTE, MUTED)
+            };
+            ui.label(RichText::new(text).size(11.5).color(color));
+        }
+        if self.runner == core::RunnerKind::VictoryBogdy {
+            ui.add_space(4.0);
+            let (text, color) = if self.victory_state == core::VictoryBogdyExeState::Other {
+                (
+                    "Note: this Victory Bogdy build is not recognised, so only controller support will be installed for it.",
+                    AMBER,
+                )
+            } else {
+                (VICTORY_NOTE, MUTED)
             };
             ui.label(RichText::new(text).size(11.5).color(color));
         }
@@ -875,6 +924,31 @@ impl InstallerApp {
                                 }
                             }
                         }
+                        if runner == core::RunnerKind::VictoryBogdy {
+                            if let Ok(report) = core::patch_victory_bogdy_exe(&bin) {
+                                let exe_name = report
+                                    .exe
+                                    .file_name()
+                                    .and_then(|n| n.to_str())
+                                    .unwrap_or("Victory Bogdy exe");
+                                if report.already_patched {
+                                    body.push_str(&format!(
+                                        "\n\n{} is already patched: {}\nSHA-256: {}",
+                                        exe_name,
+                                        report.exe.display(),
+                                        report.sha256_after
+                                    ));
+                                } else {
+                                    body.push_str(&format!(
+                                        "\n\n{} patched: {}\nSHA-256 before: {}\nSHA-256 after: {}",
+                                        exe_name,
+                                        report.exe.display(),
+                                        report.sha256_before,
+                                        report.sha256_after
+                                    ));
+                                }
+                            }
+                        }
                         self.modal = Some(Modal::message(
                             "Installation complete".to_string(),
                             body,
@@ -996,6 +1070,30 @@ impl InstallerApp {
                     }
                 }
             }
+            ConfirmAction::RestoreVictoryExe { bin: _ } => {
+                if let Some(bin) = self.bin.clone() {
+                    match core::restore_victory_bogdy_backup(&bin) {
+                        Ok(report) => {
+                            self.modal = Some(Modal::message(
+                                "Restore original Victory exe".to_string(),
+                                format!(
+                                    "Original Victory Bogdy exe restored: {}\nSHA-256: {}",
+                                    report.exe.display(),
+                                    report.sha256_after
+                                ),
+                                false,
+                            ));
+                        }
+                        Err(e) => {
+                            self.modal = Some(Modal::message(
+                                "Restore failed".to_string(),
+                                e.to_string(),
+                                true,
+                            ));
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1088,6 +1186,26 @@ impl InstallerApp {
         })
     }
 
+    fn start_restore_victory_exe(&mut self) -> Option<Modal> {
+        let bin = self.bin.clone()?;
+        if core::find_latest_victory_backup(&bin).is_none() {
+            return Some(Modal::message(
+                "Restore original Victory exe".to_string(),
+                "No Victory Bogdy exe backup found. Install the unlocker first, which creates a backup."
+                    .to_string(),
+                true,
+            ));
+        }
+        Some(Modal::Confirm {
+            title: "Restore original Victory exe".to_string(),
+            body: format!(
+                "Restore the original Victory Bogdy exe from backup?\n\nGame folder: {}\n\nThe patched exe is backed up first.",
+                bin.display()
+            ),
+            action: ConfirmAction::RestoreVictoryExe { bin },
+        })
+    }
+
     fn compat_line(&self) -> Option<(String, Color32)> {
         self.bin.as_ref()?;
         let exe = self
@@ -1113,6 +1231,10 @@ impl InstallerApp {
             ),
             core::RunnerKind::MiniXs => (
                 format!("Detected {exe} — MiniXS/MiniVI runner: unlock (exe patch) + controller supported."),
+                CYAN,
+            ),
+            core::RunnerKind::VictoryBogdy => (
+                format!("Detected {exe} — Victory Bogdy runner: unlock (exe patch) + controller supported."),
                 CYAN,
             ),
             core::RunnerKind::Unknown => match self.larp_state {

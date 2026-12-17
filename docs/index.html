@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ultimate + Vintage Unlocker — Gimzzy-Larp, CNF Larp, LarpCity, Vodka &amp; MiniXS Installer</title>
-  <meta name="description" content="One-click Windows installer for the Ultimate Edition + Vintage Vice City Pack unlocker, with controller support, automatic backups and recovery. Supports Gimzzy-Larp, CNF Larp, LarpCity, larp-amd, Vodka and MiniXS.">
+  <title>Ultimate + Vintage Unlocker - Gimzzy-Larp, CNF Larp, LarpCity, Vodka, MiniXS &amp; Victory Bogdy Installer</title>
+  <meta name="description" content="One-click Windows installer for the Ultimate Edition + Vintage Vice City Pack unlocker, with controller support, automatic backups and recovery. Supports Gimzzy-Larp, CNF Larp, LarpCity, larp-amd, Vodka, MiniXS and Victory Bogdy.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://qu34tin.github.io/VI-Larp-UED-VVC-Unlocker/">
   <meta property="og:type" content="website">
@@ -47,7 +47,7 @@
         <div class="hero-copy reveal">
           <span class="eyebrow"><span class="dot"></span> <span id="version-tag">v2.0.8</span> · Native Rust installer</span>
           <h1>Unlock everything<br>in <span class="grad">one click.</span></h1>
-          <p class="lead">Installs the Ultimate Edition unlock, the Vintage Vice City Pack and controller support into your existing game folder. On Vodka and LarpCity, the unlock is re-applied in memory at every launch, so executable updates cannot strip it. Launch the game the way you always do.</p>
+          <p class="lead">Installs the Ultimate Edition unlock, the Vintage Vice City Pack and controller support into your existing game folder. On Vodka, LarpCity and Victory Bogdy, the unlock is re-applied in memory at every launch, so executable updates cannot strip it. Launch the game the way you always do.</p>
           <div class="cta-row">
             <a class="btn btn-primary btn-lg" href="https://github.com/Qu34tin/VI-Larp-UED-VVC-Unlocker/releases/latest/download/UltimateVintageUnlocker.exe">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/></svg>
@@ -109,6 +109,7 @@
         <span class="chip">Vodka</span>
         <span class="chip">MiniXS</span>
         <span class="chip">MiniVI</span>
+        <span class="chip">Victory Bogdy</span>
       </div>
     </section>
 
@@ -136,7 +137,7 @@
         <article class="card reveal">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
           <h3>Automatic detection</h3>
-          <p>Finds your game folder in Documents, Desktop, Downloads and Program Files — including renamed folders and `<code>bin</code>` layouts you might not expect.</p>
+          <p>Finds your game folder in Documents, Desktop, Downloads and Program Files — plus the active Victory Bogdy build under <code>%LOCALAPPDATA%</code> — including renamed folders and `<code>bin</code>` layouts you might not expect.</p>
         </article>
         <article class="card reveal">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg></div>
@@ -146,7 +147,7 @@
         <article class="card reveal">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><path d="M21 3v5h-5"/></svg></div>
           <h3>Update-proof unlock</h3>
-          <p>On Vodka and LarpCity the proxy DLL re-applies the license override in memory at every launch — executable updates can no longer strip the unlock.</p>
+          <p>On Vodka, LarpCity and Victory Bogdy the proxy DLL re-applies the license override in memory at every launch — executable updates can no longer strip the unlock.</p>
         </article>
       </div>
     </section>
@@ -172,9 +173,14 @@
           <h3>Vodka (vodka-win64)</h3>
           <p>Standalone NVIDIA RTX runner launching your own copy of the Xbox Series title. Select the folder containing <code>vodka.exe</code>: setup patches it (original backed up first) and installs the proxy with the full standard XInput surface, so SDL3 controller input works — and the unlock survives game updates.</p>
         </article>
+        <article class="card reveal">
+          <h3>Victory Bogdy</h3>
+          <p>Standalone xstore runner installed by the Victory Bogdy launcher under <code>%LOCALAPPDATA%\VIctoryBogdy\launcher\versions</code>. Select the build folder containing <code>victory-amd.exe</code> (or <code>victory.exe</code>, <code>victory-nvidia.exe</code>, <code>victory-intel.exe</code>): setup retargets both license checks in the exe (original backed up first) and installs the proxy DLL beside it.</p>
+        </article>
       </div>
       <p class="note reveal">Game updates may overwrite files in <code>bin</code> — if the unlock disappears after an update, just rerun the installer.</p>
       <p class="note reveal"><strong>MiniXS / MiniVI:</strong> setup patches <code>MiniXS.exe</code> in place (v2.1.1, v2.1.2 and v2.2.1 supported; original backed up as <code>MiniXS.exe.backup-&lt;id&gt;</code>) — retargeting the license objects from the offline console to the valid tag — plus the controller DLL beside it. Use <strong>Recovery → Restore original MiniXS.exe</strong> to undo. Unrecognised builds get controller support only.</p>
+      <p class="note reveal"><strong>Victory Bogdy:</strong> setup retargets the two license loads in the runner exe (<code>victory-amd.exe</code> and the other profiles; v1.4.0, v2.2.0, v2.3.0, v2.4.0 and v2.5.0 supported; original backed up as <code>victory-amd.exe.backup-&lt;id&gt;</code>) so packages and durables resolve to the valid license object, plus the controller DLL beside it. Use <strong>Recovery → Restore original Victory exe</strong> to undo. Unrecognised builds get controller support only.</p>
     </section>
 
     <!-- How it works -->
@@ -182,7 +188,7 @@
       <p class="kicker reveal">How it works</p>
       <h2 class="reveal">Playing in three steps</h2>
       <ol class="steps-grid">
-        <li class="card reveal"><span class="step-num">1</span><h3>Choose your game folder</h3><p>The installer auto-detects your game folder, or browse to the <code>bin</code> folder with <code>larp.exe</code> (or the MiniXS folder).</p></li>
+        <li class="card reveal"><span class="step-num">1</span><h3>Choose your game folder</h3><p>The installer auto-detects your game folder, or browse to the <code>bin</code> folder with <code>larp.exe</code> (or the MiniXS / Victory Bogdy folder).</p></li>
         <li class="card reveal"><span class="step-num">2</span><h3>Pick your controller</h3><p>Select the joystick number — usually <code>0</code>. Press <em>Check controller</em> and wiggle the sticks to identify the right one.</p></li>
         <li class="card reveal"><span class="step-num">3</span><h3>Confirm and play</h3><p>Click <em>Install + controller</em>, confirm, and launch the game with your existing launcher as always.</p></li>
       </ol>
@@ -199,6 +205,8 @@
         <div class="cli-row"><code>--restore-larp-backup &lt;folder&gt;</code><span>Restore the pristine <code>larp.exe</code> from its newest backup (the patched exe is backed up first).</span></div>
         <div class="cli-row"><code>--patch-minixs-exe &lt;folder&gt;</code><span>Patch the license references in <code>MiniXS.exe</code>/<code>MiniVI.exe</code> in place.</span></div>
         <div class="cli-row"><code>--restore-minixs-backup &lt;folder&gt;</code><span>Restore the pristine MiniXS/MiniVI exe from its newest backup.</span></div>
+        <div class="cli-row"><code>--patch-victory-exe &lt;folder&gt;</code><span>Patch the license references in the Victory Bogdy runner exe in place.</span></div>
+        <div class="cli-row"><code>--restore-victory-backup &lt;folder&gt;</code><span>Restore the pristine Victory Bogdy runner exe from its newest backup.</span></div>
       </div>
       <p class="note reveal">Set <code>LARP_NO_PAUSE=1</code> to skip the “Press Enter” pause in CLI windows.</p>
     </section>
@@ -232,7 +240,7 @@
       <div class="faq-list">
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">Which folder do I pick?<span class="faq-chev" aria-hidden="true">▾</span></button>
-          <div class="faq-a"><p>Pick the <code>bin</code> folder that contains <code>larp.exe</code> — not the game root folder. For MiniXS/MiniVI, pick the folder containing <code>MiniXS.exe</code>. If the installer found your folder automatically, you can keep it. The installer validates the folder and refuses anything that does not look like a supported game folder.</p></div>
+          <div class="faq-a"><p>Pick the <code>bin</code> folder that contains <code>larp.exe</code> — not the game root folder. For MiniXS/MiniVI, pick the folder containing <code>MiniXS.exe</code>. For Victory Bogdy, pick the launcher build folder containing <code>victory-amd.exe</code> (under <code>%LOCALAPPDATA%\VIctoryBogdy\launcher\versions</code>). If the installer found your folder automatically, you can keep it. The installer validates the folder and refuses anything that does not look like a supported game folder.</p></div>
         </div>
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">Do I need administrator rights or drivers?<span class="faq-chev" aria-hidden="true">▾</span></button>
@@ -244,11 +252,11 @@
         </div>
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">How do I undo the installation?<span class="faq-chev" aria-hidden="true">▾</span></button>
-          <div class="faq-a"><p>Open the installer and use the <strong>Recovery</strong> card: restore any <code>xinput1_4.dll.backup-*</code> file the installer created, reinstall the original unlocker, or disable the unlocker completely. On LarpCity, <strong>Restore original larp.exe</strong> puts back the pristine executable from its <code>larp.exe.backup-*</code>. Backups live in the same <code>bin</code> folder.</p></div>
+          <div class="faq-a"><p>Open the installer and use the <strong>Recovery</strong> card: restore any <code>xinput1_4.dll.backup-*</code> file the installer created, reinstall the original unlocker, or disable the unlocker completely. On LarpCity, <strong>Restore original larp.exe</strong> puts back the pristine executable from its <code>larp.exe.backup-*</code>; on Victory Bogdy, <strong>Restore original Victory exe</strong> does the same from <code>victory-amd.exe.backup-*</code>. Backups live in the same game folder.</p></div>
         </div>
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">Does it work after a game update?<span class="faq-chev" aria-hidden="true">▾</span></button>
-          <div class="faq-a"><p>Updates can overwrite files in <code>bin</code>, which may remove the unlock. Simply rerun the installer after updating — it detects the already-configured setup and only changes what is needed. On Vodka and LarpCity, the proxy DLL also re-applies the license override in memory at every launch, so an executable update alone no longer strips the unlock and no reinstall is needed for the game exe.</p></div>
+          <div class="faq-a"><p>Updates can overwrite files in <code>bin</code>, which may remove the unlock. Simply rerun the installer after updating — it detects the already-configured setup and only changes what is needed. On Vodka, LarpCity and Victory Bogdy, the proxy DLL also re-applies the license override in memory at every launch (when it is loaded), so an executable update alone no longer strips the unlock and no reinstall is needed for the game exe.</p></div>
         </div>
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">How does the unlock work on LarpCity?<span class="faq-chev" aria-hidden="true">▾</span></button>
@@ -257,6 +265,10 @@
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">How does the unlock work on Vodka?<span class="faq-chev" aria-hidden="true">▾</span></button>
           <div class="faq-a"><p>Vodka is a standalone runner whose licensing check lives inside <code>vodka.exe</code> itself, so setup patches that check to always report licences as valid (the original is backed up first as <code>vodka.exe.backup-&lt;id&gt;</code>; rename it back to <code>vodka.exe</code> to undo). The installed proxy DLL also re-applies the override in memory every time the game starts, so Vodka updates cannot strip the unlock. Controller support comes from the same proxy, which exports the complete standard XInput surface (GetState, SetState, GetCapabilities, Enable, battery, keystroke and audio-device queries) that SDL3 loads by name — without the full surface, SDL3 gamepad input would not initialize.</p></div>
+        </div>
+        <div class="faq-item reveal">
+          <button class="faq-q" type="button" aria-expanded="false">How does the unlock work on Victory Bogdy?<span class="faq-chev" aria-hidden="true">▾</span></button>
+          <div class="faq-a"><p>Victory Bogdy is a standalone xstore runner installed by its own launcher under <code>%LOCALAPPDATA%\VIctoryBogdy\launcher\versions\&lt;version&gt;</code>. Licensing lives inside <code>victory-amd.exe</code> (or the <code>victory-nvidia.exe</code> / <code>victory-intel.exe</code> / <code>victory.exe</code> profile), so setup retargets the two license loads to the same valid-license object <code>is_license_valid</code> already compares against — packages and durables then report as owned. Only the instruction displacements change; the original is backed up first as <code>victory-amd.exe.backup-&lt;id&gt;</code>. The proxy DLL beside the exe also re-applies the override in memory at launch, and the launcher's own update check is unaffected. Undo via <strong>Recovery → Restore original Victory exe</strong> or <code>--restore-victory-backup</code>.</p></div>
         </div>
         <div class="faq-item reveal">
           <button class="faq-q" type="button" aria-expanded="false">Windows says the file is unrecognized. Is it a virus?<span class="faq-chev" aria-hidden="true">▾</span></button>
