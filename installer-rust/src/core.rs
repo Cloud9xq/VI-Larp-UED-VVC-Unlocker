@@ -41,6 +41,14 @@ fn new_id() -> String {
 /// Executables that mark a supported game/install folder.
 const GAME_EXE_MARKERS: &[&str] = &["larp.exe", "larpcity.exe", "gimzzy.exe", "cnf.exe", "vodka.exe"];
 const MINIXS_EXE_MARKERS: &[&str] = &["MiniXS.exe", "MiniVI.exe"];
+/// Victory Bogdy runner executables (one per build profile: amd, generic,
+/// nvidia, intel). Each launcher version folder contains exactly one.
+const VICTORY_EXE_MARKERS: &[&str] = &[
+    "victory-amd.exe",
+    "victory.exe",
+    "victory-nvidia.exe",
+    "victory-intel.exe",
+];
 
 #[allow(dead_code)]
 fn has_any_file(dir: &Path, names: &[&str]) -> bool {
@@ -77,6 +85,9 @@ pub fn find_game_exe(bin: &Path) -> Option<PathBuf> {
     if let Some(name) = find_marker(bin, MINIXS_EXE_MARKERS) {
         return Some(bin.join(name));
     }
+    if let Some(name) = find_marker(bin, VICTORY_EXE_MARKERS) {
+        return Some(bin.join(name));
+    }
     first_exe(bin)
 }
 
@@ -96,8 +107,9 @@ pub fn detected_exe_name(bin: &Path) -> Option<String> {
 ///   larp-amd, ...). Any `.exe` in `bin` counts, so renamed binaries work;
 /// * a folder named `bin` containing a game executable;
 /// * a `Gimzzy-Larp\bin` folder even before `larp.exe` is present (legacy);
-/// * a folder containing a known game executable such as `MiniXS.exe` or
-///   `MiniVI.exe` (loose layouts; the DLL belongs beside the executable).
+/// * a folder containing a known game executable such as `MiniXS.exe`,
+///   `MiniVI.exe` or the Victory Bogdy runner (`victory-amd.exe` and the
+///   other `victory*.exe` profiles), where the DLL lands beside the exe.
 pub fn get_game_bin(path: &Path) -> Result<PathBuf, String> {
     if !path.is_dir() {
         return Err("Choose an existing game folder.".to_string());
@@ -118,6 +130,7 @@ pub fn get_game_bin(path: &Path) -> Result<PathBuf, String> {
     let has_marker_exe = |dir: &Path| {
         find_marker(dir, GAME_EXE_MARKERS).is_some()
             || find_marker(dir, MINIXS_EXE_MARKERS).is_some()
+            || find_marker(dir, VICTORY_EXE_MARKERS).is_some()
     };
     let has_game_exe = |dir: &Path| has_marker_exe(dir) || first_exe(dir).is_some();
 
@@ -139,7 +152,7 @@ pub fn get_game_bin(path: &Path) -> Result<PathBuf, String> {
         return Ok(full);
     }
     Err(
-        "Select your game folder or its bin folder (the folder containing larp.exe), or the folder containing MiniXS.exe."
+        "Select your game folder or its bin folder (the folder containing larp.exe), the folder containing MiniXS.exe, or the Victory Bogdy build folder containing victory-amd.exe."
             .to_string(),
     )
 }
@@ -151,13 +164,17 @@ pub fn get_game_bin(path: &Path) -> Result<PathBuf, String> {
 /// forwarding to `unlocker_original.dll`) and the unlock is applied by
 /// patching `larp.exe` directly. MiniXS/MiniVI is an xstore-runner whose
 /// licensing lives in the executable itself; the unlock is applied by
-/// patching `MiniXS.exe` / `MiniVI.exe`.
+/// patching `MiniXS.exe` / `MiniVI.exe`. Victory Bogdy is a standalone
+/// xstore/HLE runner launched from `%LOCALAPPDATA%\VIctoryBogdy`; its
+/// licensing also lives in the executable, so the unlock is applied by
+/// patching `victory*.exe`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RunnerKind {
     Gimzzy,
     LarpCity,
     Vodka,
     MiniXs,
+    VictoryBogdy,
     Unknown,
 }
 
@@ -204,6 +221,9 @@ pub fn classify_runner(bin: &Path) -> RunnerKind {
         }
         if name.ends_with("vodka.exe") {
             return RunnerKind::Vodka;
+        }
+        if name.starts_with("victory") && name.ends_with(".exe") {
+            return RunnerKind::VictoryBogdy;
         }
     }
     // Corroborate via the package BUILD.txt beside bin (LarpCity ships one).
@@ -457,6 +477,31 @@ pub fn install_controller_beta(bin: &Path, slot: u32) -> Result<String, String> 
     }
 }
 
+/// Folder of the Victory Bogdy build the launcher has marked as active
+/// (`%LOCALAPPDATA%\VIctoryBogdy\launcher\versions\<selected>`). Read from the
+/// launcher's `config.json` without pulling in a JSON dependency.
+fn victory_bogdy_active_dir() -> Option<PathBuf> {
+    let launcher = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+        .join("VIctoryBogdy")
+        .join("launcher");
+    let config = fs::read_to_string(launcher.join("config.json")).ok()?;
+    let key = "\"selected\"";
+    let after_key = &config[config.find(key)? + key.len()..];
+    let after_colon = after_key.split_once(':')?.1.trim_start();
+    let rest = after_colon.strip_prefix('"')?;
+    let selected = &rest[..rest.find('"')?];
+    if selected.is_empty()
+        || selected.contains('/')
+        || selected.contains('\\')
+        || selected.contains(':')
+        || selected.contains("..")
+    {
+        return None;
+    }
+    let dir = launcher.join("versions").join(selected);
+    dir.is_dir().then_some(dir)
+}
+
 /// Search common locations for an existing game folder (auto-detection),
 /// mirroring Find-GameBinAuto from Installer.ps1.
 ///
@@ -470,6 +515,22 @@ pub fn find_game_bin_auto() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             roots.push(dir.to_path_buf());
+        }
+    }
+    // Victory Bogdy lives under LOCALAPPDATA: prefer the launcher's active
+    // version, then any other installed version below.
+    if let Some(dir) = victory_bogdy_active_dir() {
+        if let Ok(found) = get_game_bin(&dir) {
+            return Some(found);
+        }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let versions = PathBuf::from(local)
+            .join("VIctoryBogdy")
+            .join("launcher")
+            .join("versions");
+        if versions.is_dir() {
+            roots.push(versions);
         }
     }
     if let Some(profile) = std::env::var_os("USERPROFILE") {
@@ -1256,6 +1317,320 @@ pub fn find_latest_minixs_backup(bin: &Path) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
+// ---------------------------------------------------------------------------
+// Victory Bogdy exe license patch
+// ---------------------------------------------------------------------------
+/// A byte pattern with wildcard positions, used for the RIP-relative
+/// displacements that change between Victory Bogdy builds.
+struct BytePattern {
+    bytes: &'static [u8],
+    /// Indices in `bytes` that match any byte.
+    wildcards: &'static [usize],
+}
+
+impl BytePattern {
+    fn offsets(&self, haystack: &[u8]) -> Vec<usize> {
+        let len = self.bytes.len();
+        if len == 0 || len > haystack.len() {
+            return Vec::new();
+        }
+        haystack
+            .windows(len)
+            .enumerate()
+            .filter_map(|(i, window)| {
+                let hit = window
+                    .iter()
+                    .enumerate()
+                    .all(|(j, byte)| self.wildcards.contains(&j) || *byte == self.bytes[j]);
+                hit.then_some(i)
+            })
+            .collect()
+    }
+
+    /// The only offset where the pattern matches, when it is unambiguous.
+    fn unique(&self, haystack: &[u8]) -> Option<usize> {
+        let hits = self.offsets(haystack);
+        (hits.len() == 1).then(|| hits[0])
+    }
+}
+
+/// `is_license_valid`: `lea rax,[valid]; cmp rdx,rax; sete al; ret`.
+const VICTORY_SIG_VALID: BytePattern = BytePattern {
+    bytes: &[
+        0x48, 0x8D, 0x05, 0, 0, 0, 0, 0x48, 0x39, 0xC2, 0x0F, 0x94, 0xC0, 0xC3,
+    ],
+    wildcards: &[3, 4, 5, 6],
+};
+/// `license_for_package` in v2.3.0 and newer: valid tag in rcx, invalid tag
+/// in rdx, selected by `test dil,dil` + `cmovne`.
+const VICTORY_SIG_PACKAGE_DIL: BytePattern = BytePattern {
+    bytes: &[
+        0x48, 0x8D, 0x0D, 0, 0, 0, 0, 0x48, 0x8D, 0x15, 0, 0, 0, 0, 0x40, 0x84, 0xFF, 0x48, 0x0F,
+        0x45, 0xD1, 0x48, 0x89, 0x10,
+    ],
+    wildcards: &[3, 4, 5, 6, 10, 11, 12, 13],
+};
+/// `license_for_package` in v1.4.0 and `license_for_durables` in v2.3.0 and
+/// newer: valid tag in rcx, invalid tag in rdx, `test bl,bl` + `cmovne`.
+const VICTORY_SIG_CMOV_BL: BytePattern = BytePattern {
+    bytes: &[
+        0x48, 0x8D, 0x0D, 0, 0, 0, 0, 0x48, 0x8D, 0x15, 0, 0, 0, 0, 0x84, 0xDB, 0x48, 0x0F, 0x45,
+        0xD1, 0x48, 0x89, 0x10,
+    ],
+    wildcards: &[3, 4, 5, 6, 10, 11, 12, 13],
+};
+/// `license_for_durables` in v1.4.0: a single unconditional invalid load.
+const VICTORY_SIG_DURABLES_UNCOND: BytePattern = BytePattern {
+    bytes: &[
+        0x48, 0x8D, 0x0D, 0, 0, 0, 0, 0x48, 0x89, 0x08, 0x48, 0xC7, 0x45, 0xF0, 0x08, 0x00, 0x00,
+        0x00,
+    ],
+    wildcards: &[3, 4, 5, 6],
+};
+
+/// Patch state of a folder's Victory Bogdy executable.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum VictoryBogdyExeState {
+    /// No `victory*.exe` in the folder.
+    NoExe,
+    /// A supported Victory Bogdy executable with the original licence sites.
+    Unpatched,
+    /// A supported Victory Bogdy executable that already points at the
+    /// valid-licence tag.
+    Patched,
+    /// Anything else (foreign, unreadable, unrecognised layout).
+    Other,
+}
+
+/// Located Victory Bogdy licence sites in one executable. File offsets are
+/// used consistently, so the PE section bias cancels out.
+struct VictoryLayout {
+    /// `lea` inside `is_license_valid` that names the valid licence tag.
+    valid_lea: usize,
+    /// The two `lea`s that feed the licence handle (package, durables).
+    sites: [usize; 2],
+}
+
+/// Target address of the RIP-relative `lea` at file offset `offset`.
+fn lea_target(bytes: &[u8], offset: usize) -> Option<i64> {
+    let raw = bytes.get(offset + 3..offset + 7)?;
+    let disp = i32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+    Some(offset as i64 + 7 + disp as i64)
+}
+
+/// Locate the licence sites of a supported Victory Bogdy executable. The
+/// signatures only pin the instruction shape (displacements are wildcards),
+/// and the package signature must agree with `is_license_valid` on the
+/// valid-tag static, so a foreign binary is refused.
+fn victory_layout(bytes: &[u8]) -> Option<VictoryLayout> {
+    let valid_lea = VICTORY_SIG_VALID.unique(bytes)?;
+    let package_dil = VICTORY_SIG_PACKAGE_DIL.unique(bytes);
+    let cmov_bl = VICTORY_SIG_CMOV_BL.unique(bytes);
+    let durables_uncond = VICTORY_SIG_DURABLES_UNCOND.unique(bytes);
+
+    let (package_sig, durables_site) = match (package_dil, cmov_bl, durables_uncond) {
+        // v2.3.0 and newer: both licences use the cmovne selection.
+        (Some(package), Some(durables), None) => (package, durables + 7),
+        // v1.4.0: package uses cmovne, durables loads the invalid tag directly.
+        (None, Some(package), Some(durables)) => (package, durables),
+        _ => return None,
+    };
+
+    let valid_target = lea_target(bytes, valid_lea)?;
+    if lea_target(bytes, package_sig)? != valid_target {
+        return None;
+    }
+    Some(VictoryLayout {
+        valid_lea,
+        sites: [package_sig + 7, durables_site],
+    })
+}
+
+fn victory_exe_path(bin_path: &Path) -> Option<PathBuf> {
+    VICTORY_EXE_MARKERS
+        .iter()
+        .map(|name| bin_path.join(name))
+        .find(|path| path.is_file())
+}
+
+fn victory_backup_name(name: &str) -> bool {
+    VICTORY_EXE_MARKERS.iter().any(|marker| {
+        name.strip_prefix(*marker)
+            .and_then(|rest| rest.strip_prefix(".backup-"))
+            .is_some_and(|id| {
+                id.len() == 32
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            })
+    })
+}
+
+/// Patch state of a folder's Victory Bogdy executable (no writes).
+pub fn victory_bogdy_exe_state(bin: &Path) -> VictoryBogdyExeState {
+    let Ok(bin_path) = get_game_bin(bin) else {
+        return VictoryBogdyExeState::NoExe;
+    };
+    let Some(exe) = victory_exe_path(&bin_path) else {
+        return VictoryBogdyExeState::NoExe;
+    };
+    let Ok(bytes) = fs::read(&exe) else {
+        return VictoryBogdyExeState::Other;
+    };
+    let Some(layout) = victory_layout(&bytes) else {
+        return VictoryBogdyExeState::Other;
+    };
+    let Some(valid) = lea_target(&bytes, layout.valid_lea) else {
+        return VictoryBogdyExeState::Other;
+    };
+    if layout
+        .sites
+        .iter()
+        .all(|site| lea_target(&bytes, *site) == Some(valid))
+    {
+        VictoryBogdyExeState::Patched
+    } else {
+        VictoryBogdyExeState::Unpatched
+    }
+}
+
+/// Patch a Victory Bogdy executable so the xstore layer hands out the valid
+/// licence object for both packages and durables. Only the RIP displacement
+/// of the two `lea`s changes. Backs the original up first; refuses to touch
+/// anything if the binary is not a supported build.
+pub fn patch_victory_bogdy_exe(bin: &Path) -> Result<LarpPatchReport, LarpPatchError> {
+    let Ok(bin_path) = get_game_bin(bin) else {
+        return Err(LarpPatchError::NoExe);
+    };
+    let exe = victory_exe_path(&bin_path).ok_or(LarpPatchError::NoExe)?;
+    let exe_name = exe
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "victory*.exe".to_string());
+    let bytes = fs::read(&exe)
+        .map_err(|e| LarpPatchError::Message(format!("Cannot read {}: {e}", exe.display())))?;
+    let sha_before = sha256_hex(&bytes);
+    let layout = victory_layout(&bytes).ok_or_else(|| {
+        LarpPatchError::Message(format!(
+            "{exe_name} is not a supported Victory Bogdy build (licence sites not found). No files were changed."
+        ))
+    })?;
+    let valid = lea_target(&bytes, layout.valid_lea).ok_or_else(|| {
+        LarpPatchError::Message(format!(
+            "{exe_name} is not a supported Victory Bogdy build (licence tag not found). No files were changed."
+        ))
+    })?;
+    if layout
+        .sites
+        .iter()
+        .all(|site| lea_target(&bytes, *site) == Some(valid))
+    {
+        return Ok(LarpPatchReport {
+            exe,
+            backup: None,
+            already_patched: true,
+            sha256_before: sha_before.clone(),
+            sha256_after: sha_before,
+        });
+    }
+
+    let mut patched = bytes.clone();
+    for site in layout.sites {
+        let disp = valid - (site as i64 + 7);
+        let disp = i32::try_from(disp).map_err(|_| {
+            LarpPatchError::Message(format!(
+                "{exe_name} is not a supported Victory Bogdy build (licence site out of range). No files were changed."
+            ))
+        })?;
+        let offset = site + 3;
+        patched[offset..offset + 4].copy_from_slice(&disp.to_le_bytes());
+    }
+    // Re-locate in the patched image and require both sites to point at the
+    // same static `is_license_valid` compares against.
+    let verified = victory_layout(&patched).is_some_and(|relocated| {
+        lea_target(&patched, relocated.valid_lea) == Some(valid)
+            && relocated
+                .sites
+                .iter()
+                .all(|site| lea_target(&patched, *site) == Some(valid))
+    });
+    if !verified {
+        return Err(LarpPatchError::Message(format!(
+            "The updated {exe_name} did not verify. The original was kept."
+        )));
+    }
+
+    let sha256_after = sha256_hex(&patched);
+    let backup = swap_exe_bytes(&exe, &patched, &sha256_after)?;
+    Ok(LarpPatchReport {
+        exe,
+        backup: Some(backup),
+        already_patched: false,
+        sha256_before: sha_before,
+        sha256_after,
+    })
+}
+
+/// Restore the newest installer backup of a Victory Bogdy executable for this
+/// folder, backing up the current exe first.
+pub fn restore_victory_bogdy_backup(bin: &Path) -> Result<LarpPatchReport, LarpPatchError> {
+    let Ok(bin_path) = get_game_bin(bin) else {
+        return Err(LarpPatchError::NoExe);
+    };
+    let exe = victory_exe_path(&bin_path).ok_or(LarpPatchError::NoExe)?;
+    let backup = find_latest_victory_backup(&bin_path).ok_or(LarpPatchError::NoBackup)?;
+    let pristine = fs::read(&backup).map_err(|e| {
+        LarpPatchError::Message(format!("Cannot read backup {}: {e}", backup.display()))
+    })?;
+    let layout = victory_layout(&pristine).ok_or(LarpPatchError::BackupNotPristine)?;
+    let valid = lea_target(&pristine, layout.valid_lea).ok_or(LarpPatchError::BackupNotPristine)?;
+    if layout
+        .sites
+        .iter()
+        .all(|site| lea_target(&pristine, *site) == Some(valid))
+    {
+        return Err(LarpPatchError::BackupNotPristine);
+    }
+
+    let sha256_after = sha256_hex(&pristine);
+    let current = fs::read(&exe)
+        .map_err(|e| LarpPatchError::Message(format!("Cannot read {}: {e}", exe.display())))?;
+    let sha_before = sha256_hex(&current);
+    let new_backup = swap_exe_bytes(&exe, &pristine, &sha256_after)?;
+    Ok(LarpPatchReport {
+        exe,
+        backup: Some(new_backup),
+        already_patched: false,
+        sha256_before: sha_before,
+        sha256_after,
+    })
+}
+
+/// Find the newest `victory*.exe.backup-<32 lowercase hex>` in a folder.
+pub fn find_latest_victory_backup(bin: &Path) -> Option<PathBuf> {
+    let bin_path = resolve_bin(bin);
+    if !bin_path.is_dir() {
+        return None;
+    }
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for entry in fs::read_dir(&bin_path).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !victory_backup_name(&name) {
+            continue;
+        }
+        let modified = entry
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        let candidate = (modified, entry.path());
+        if best.as_ref().is_none_or(|(t, _)| candidate.0 > *t) {
+            best = Some(candidate);
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
 /// Find the newest `xinput1_4.dll.backup-<32 lowercase hex>` in a bin folder.
 pub fn find_latest_xinput_backup(bin: &Path) -> Option<PathBuf> {
     let bin_path = resolve_bin(bin);
@@ -1778,6 +2153,146 @@ mod tests {
         fs::remove_file(&exe).unwrap();
         assert!(matches!(patch_minixs_exe(&bin), Err(LarpPatchError::NoExe)));
         assert_eq!(minixs_exe_state(&bin), MiniXsExeState::NoExe);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Fake supported Victory Bogdy exe: `is_license_valid`, both licence
+    /// signatures and a valid/invalid tag. Returns the bytes, the two
+    /// package/durables `lea` offsets, and the valid tag target.
+    fn fake_victory_exe(legacy: bool) -> (Vec<u8>, [usize; 2], usize) {
+        fn place_lea(bytes: &mut [u8], offset: usize, opcode: u8, target: usize) {
+            bytes[offset] = 0x48;
+            bytes[offset + 1] = 0x8D;
+            bytes[offset + 2] = opcode;
+            let disp = (target as i64 - (offset as i64 + 7)) as i32;
+            bytes[offset + 3..offset + 7].copy_from_slice(&disp.to_le_bytes());
+        }
+
+        let valid_target = 4096usize;
+        let invalid_target = 4608usize;
+        let mut bytes = vec![0xCCu8; 8192];
+
+        // is_license_valid: lea rax,[valid]; cmp rdx,rax; sete al; ret.
+        place_lea(&mut bytes, 512, 0x05, valid_target);
+        bytes[519..526].copy_from_slice(&[0x48, 0x39, 0xC2, 0x0F, 0x94, 0xC0, 0xC3]);
+
+        let sites = if legacy {
+            // v1.4.0: cmovne package site + unconditional durables load.
+            place_lea(&mut bytes, 1024, 0x0D, valid_target);
+            place_lea(&mut bytes, 1031, 0x15, invalid_target);
+            bytes[1038..1047]
+                .copy_from_slice(&[0x84, 0xDB, 0x48, 0x0F, 0x45, 0xD1, 0x48, 0x89, 0x10]);
+            place_lea(&mut bytes, 1280, 0x0D, invalid_target);
+            bytes[1287..1298].copy_from_slice(&[
+                0x48, 0x89, 0x08, 0x48, 0xC7, 0x45, 0xF0, 0x08, 0x00, 0x00, 0x00,
+            ]);
+            [1031, 1280]
+        } else {
+            // v2.3.0 and newer: cmovne package + cmovne durables.
+            place_lea(&mut bytes, 768, 0x0D, valid_target);
+            place_lea(&mut bytes, 775, 0x15, invalid_target);
+            bytes[782..792]
+                .copy_from_slice(&[0x40, 0x84, 0xFF, 0x48, 0x0F, 0x45, 0xD1, 0x48, 0x89, 0x10]);
+            place_lea(&mut bytes, 1024, 0x0D, valid_target);
+            place_lea(&mut bytes, 1031, 0x15, invalid_target);
+            bytes[1038..1047]
+                .copy_from_slice(&[0x84, 0xDB, 0x48, 0x0F, 0x45, 0xD1, 0x48, 0x89, 0x10]);
+            [775, 1031]
+        };
+        (bytes, sites, valid_target)
+    }
+
+    #[test]
+    fn victory_bogdy_folder_accepted() {
+        let root = temp_root("victory-folder");
+        for (parent, exe) in [
+            ("VictoryAmd", "victory-amd.exe"),
+            ("Victory", "victory.exe"),
+            ("VictoryNvidia", "victory-nvidia.exe"),
+        ] {
+            let dir = layout(&root, parent, "v2.3.0", &[exe]);
+            assert_eq!(get_game_bin(&dir).unwrap(), dir);
+            assert_eq!(classify_runner(&dir), RunnerKind::VictoryBogdy);
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn victory_bogdy_patch_cycle() {
+        for legacy in [false, true] {
+            let root = temp_root("victorypatch");
+            let folder = if legacy { "v1.4.0" } else { "v2.3.0" };
+            let bin = layout(&root, "VIctoryBogdy", folder, &["victory-amd.exe"]);
+            let (fake, sites, valid_target) = fake_victory_exe(legacy);
+            let exe = bin.join("victory-amd.exe");
+            fs::write(&exe, &fake).unwrap();
+            assert_eq!(
+                victory_bogdy_exe_state(&bin),
+                VictoryBogdyExeState::Unpatched
+            );
+
+            let report = patch_victory_bogdy_exe(&bin).unwrap();
+            assert!(!report.already_patched);
+            let backup = report.backup.clone().expect("patch creates a backup");
+            assert_eq!(fs::read(&backup).unwrap(), fake);
+            let patched = fs::read(&exe).unwrap();
+            assert_eq!(patched.len(), fake.len());
+            for site in sites {
+                let raw = &patched[site + 3..site + 7];
+                let disp = i32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+                assert_eq!(
+                    site as i64 + 7 + disp as i64,
+                    valid_target as i64,
+                    "site 0x{site:X} retargeted"
+                );
+            }
+            assert_eq!(victory_bogdy_exe_state(&bin), VictoryBogdyExeState::Patched);
+
+            // Re-patching is a no-op success and creates no second backup.
+            let again = patch_victory_bogdy_exe(&bin).unwrap();
+            assert!(again.already_patched);
+            assert!(again.backup.is_none());
+
+            // Restore brings the pristine bytes back (patched exe backed up).
+            let restored = restore_victory_bogdy_backup(&bin).unwrap();
+            assert!(restored.backup.is_some());
+            assert_eq!(fs::read(&exe).unwrap(), fake);
+            assert_eq!(
+                victory_bogdy_exe_state(&bin),
+                VictoryBogdyExeState::Unpatched
+            );
+            let _ = fs::remove_dir_all(&root);
+        }
+    }
+
+    #[test]
+    fn victory_bogdy_rejects_foreign_build() {
+        let root = temp_root("victoryreject");
+        let bin = layout(&root, "VIctoryBogdy", "v2.3.0", &["victory-amd.exe"]);
+        let exe = bin.join("victory-amd.exe");
+
+        fs::write(&exe, b"not a supported victory-amd.exe").unwrap();
+        assert!(matches!(
+            patch_victory_bogdy_exe(&bin),
+            Err(LarpPatchError::Message(_))
+        ));
+        assert_eq!(fs::read(&exe).unwrap(), b"not a supported victory-amd.exe");
+        assert_eq!(victory_bogdy_exe_state(&bin), VictoryBogdyExeState::Other);
+        assert!(find_latest_victory_backup(&bin).is_none());
+
+        // Restore with no backup present.
+        assert!(matches!(
+            restore_victory_bogdy_backup(&bin),
+            Err(LarpPatchError::NoBackup)
+        ));
+
+        // Missing exe entirely.
+        fs::remove_file(&exe).unwrap();
+        assert!(matches!(
+            patch_victory_bogdy_exe(&bin),
+            Err(LarpPatchError::NoExe)
+        ));
+        assert_eq!(victory_bogdy_exe_state(&bin), VictoryBogdyExeState::NoExe);
         let _ = fs::remove_dir_all(&root);
     }
 

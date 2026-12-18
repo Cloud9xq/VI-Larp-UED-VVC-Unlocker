@@ -10,6 +10,8 @@ const PATCH_FLAG: &str = "--patch-larpcity-exe";
 const RESTORE_FLAG: &str = "--restore-larp-backup";
 const MINIXS_PATCH_FLAG: &str = "--patch-minixs-exe";
 const MINIXS_RESTORE_FLAG: &str = "--restore-minixs-backup";
+const VICTORY_PATCH_FLAG: &str = "--patch-victory-exe";
+const VICTORY_RESTORE_FLAG: &str = "--restore-victory-backup";
 const FORCE_FLAG: &str = "--force";
 
 /// Value for `--flag <path>` or `--flag=<path>`; `Some(None)` when the flag
@@ -58,6 +60,8 @@ fn print_usage() {
     println!("  UltimateVintageUnlocker.exe {RESTORE_FLAG} <game-or-bin-folder>");
     println!("  UltimateVintageUnlocker.exe {MINIXS_PATCH_FLAG} <game-or-bin-folder>");
     println!("  UltimateVintageUnlocker.exe {MINIXS_RESTORE_FLAG} <game-or-bin-folder>");
+    println!("  UltimateVintageUnlocker.exe {VICTORY_PATCH_FLAG} <victory-bogdy-folder>");
+    println!("  UltimateVintageUnlocker.exe {VICTORY_RESTORE_FLAG} <victory-bogdy-folder>");
 }
 
 /// Handle `--patch-larpcity-exe` / `--restore-larp-backup`.
@@ -195,6 +199,78 @@ fn run_minixs_cli(args: &[String]) -> Option<i32> {
     Some(code)
 }
 
+/// Handle `--patch-victory-exe` / `--restore-victory-backup`.
+/// Returns the exit code when either flag was given.
+fn run_victory_cli(args: &[String]) -> Option<i32> {
+    let patch = flag_value(args, VICTORY_PATCH_FLAG);
+    let restore = flag_value(args, VICTORY_RESTORE_FLAG);
+    if patch.is_none() && restore.is_none() {
+        return None;
+    }
+    let attached = diagnostic::ensure_console();
+    let created_console = !attached;
+
+    if patch.is_some() && restore.is_some() {
+        println!("Pass only one of {VICTORY_PATCH_FLAG} and {VICTORY_RESTORE_FLAG}.");
+        print_usage();
+        maybe_pause(created_console);
+        return Some(2);
+    }
+    let (is_patch, value) = match (patch, restore) {
+        (Some(v), None) => (true, v),
+        (None, Some(v)) => (false, v),
+        _ => unreachable!(),
+    };
+    let Some(value) = value else {
+        print_usage();
+        maybe_pause(created_console);
+        return Some(2);
+    };
+
+    let bin = cli_bin_path(&value);
+    let result = if is_patch {
+        core::patch_victory_bogdy_exe(&bin)
+    } else {
+        core::restore_victory_bogdy_backup(&bin)
+    };
+    let code = match result {
+        Ok(report) => {
+            let exe_name = report
+                .exe
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Victory Bogdy exe".to_string());
+            if is_patch && report.already_patched {
+                println!("{exe_name} is already patched: {}", report.exe.display());
+                println!("SHA-256: {}", report.sha256_after);
+            } else if is_patch {
+                println!("{exe_name} patched: {}", report.exe.display());
+                if let Some(backup) = &report.backup {
+                    println!("Original backed up as: {}", backup.display());
+                }
+                println!("SHA-256 before: {}", report.sha256_before);
+                println!("SHA-256 after:  {}", report.sha256_after);
+            } else {
+                println!("Original {exe_name} restored: {}", report.exe.display());
+                match &report.backup {
+                    Some(backup) => {
+                        println!("Patched exe backed up as: {}", backup.display());
+                    }
+                    None => println!("No prior {exe_name} was present to back up."),
+                }
+                println!("SHA-256 after:  {}", report.sha256_after);
+            }
+            0
+        }
+        Err(e) => {
+            println!("Error: {e}");
+            1
+        }
+    };
+    maybe_pause(created_console);
+    Some(code)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--check-controller") {
@@ -204,6 +280,9 @@ fn main() {
         std::process::exit(code);
     }
     if let Some(code) = run_minixs_cli(&args) {
+        std::process::exit(code);
+    }
+    if let Some(code) = run_victory_cli(&args) {
         std::process::exit(code);
     }
     app::run();

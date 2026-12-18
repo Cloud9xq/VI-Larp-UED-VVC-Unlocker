@@ -4,7 +4,7 @@
 
 # Ultimate + Vintage Unlocker
 
-**One-click Windows unlocker for Gimzzy-Larp, CNF Larp, LarpCity, larp-amd, Vodka and MiniXS/MiniVI —**
+**One-click Windows unlocker for Gimzzy-Larp, CNF Larp, LarpCity, larp-amd, Vodka, MiniXS/MiniVI and Victory Bogdy —**
 **Ultimate Edition + Vintage Vice City Pack, with controller support.**
 
 [![Latest release](https://img.shields.io/github/v/release/Qu34tin/VI-Larp-UED-VVC-Unlocker?style=for-the-badge&color=8b5cf6)](https://github.com/Qu34tin/VI-Larp-UED-VVC-Unlocker/releases/latest)
@@ -43,8 +43,8 @@ A single native Windows executable (written in Rust) that installs the supplied 
 | Feature | Description |
 | --- | --- |
 | **One-click install** | Guided 3-step wizard: pick the game folder, pick the controller, confirm. Auto-detection pre-fills your folder. |
-| **Six runner families** | Gimzzy-Larp, CNF Larp, larp-amd, LarpCity, Vodka and MiniXS/MiniVI — identified by exe hash, filename and folder corroboration. |
-| **Update-proof unlock** | On Vodka and LarpCity the proxy DLL re-applies the `is_license_valid` override in memory at every launch, so game executable updates cannot strip the unlock. |
+| **Seven runner families** | Gimzzy-Larp, CNF Larp, larp-amd, LarpCity, Vodka, MiniXS/MiniVI and Victory Bogdy — identified by exe hash, filename and folder corroboration. |
+| **Update-proof unlock** | On Vodka, LarpCity and Victory Bogdy the proxy DLL re-applies the `is_license_valid` override in memory at every launch, so game executable updates cannot strip the unlock. |
 | **Controller proxy** | Exports the full standard XInput surface (ordinals 2–8) and forwards to the companion unlocker, system XInput, then the legacy joystick API via your configured slot. |
 | **Safe by design** | Every replaced file is backed up first with a unique `backup-<id>` name; writes are staged and verified by hash before they land; foreign DLLs are refused, never overwritten. |
 | **Built-in recovery** | Restore any backup, reinstall the original unlocker, disable it, or restore the pristine game exe — anytime, from the wizard or the command line. |
@@ -59,15 +59,16 @@ A single native Windows executable (written in Rust) that installs the supplied 
 | LarpCity (larpcity/larp) | Game folder or its `bin` folder containing `larp.exe` | `larp.exe` patched in place (five exact sites, verified unique per build); unrecognised builds use the `is_license_valid` override fallback. Original backed up as `larp.exe.backup-<id>` — undo via **Recovery → Restore original larp.exe** or `--restore-larp-backup` | Proxy DLL, full XInput surface |
 | Vodka (vodka-win64) | Folder containing `vodka.exe` (standalone NVIDIA RTX runner launching your own copy of the Xbox Series title) | `vodka.exe` `is_license_valid` override (original backed up as `vodka.exe.backup-<id>` first), re-applied in memory at every launch by the runtime patcher | Proxy DLL, full XInput surface (SDL3-compatible) |
 | MiniXS / MiniVI | Folder containing `MiniXS.exe` or `MiniVI.exe` | License-object references patched in the exe (v2.1.1, v2.1.2 and v2.2.1 supported; original backed up as `MiniXS.exe.backup-<id>`) — undo via **Recovery → Restore original MiniXS.exe** or `--restore-minixs-backup` | Proxy DLL beside the exe |
+| Victory Bogdy | Launcher version folder containing `victory-amd.exe` (also `victory.exe`, `victory-nvidia.exe`, `victory-intel.exe`) | `is_license_valid` licence-object references patched in the runner exe (v1.4.0, v2.2.0, v2.3.0, v2.4.0 and v2.5.0 verified; original backed up as `victory-amd.exe.backup-<id>`) — undo via **Recovery → Restore original Victory exe** or `--restore-victory-backup` | Proxy DLL beside the runner exe (full XInput surface, SDL3-compatible) |
 
-The installer auto-detects a matching folder in your Documents, Desktop, Downloads and Program Files folders, and validates every selection before touching any file. You can pick either the top game folder (e.g. `…\Larp`) or its `bin` folder — the installer resolves both and shows which executable and runner it detected.
+The installer auto-detects a matching folder in your Documents, Desktop, Downloads and Program Files folders, plus the active Victory Bogdy build under `%LOCALAPPDATA%\VIctoryBogdy\launcher\versions`, and validates every selection before touching any file. You can pick either the top game folder (e.g. `…\Larp`) or its `bin` folder — the installer resolves both and shows which executable and runner it detected.
 
 ## How it works
 
-1. **Detection & validation** — the game exe is classified by SHA-256 against known builds, then by filename (`vodka.exe`, `minixs.exe`, …), corroborated by the package `BUILD.txt` or folder name. Unknown or foreign files are refused.
+1. **Detection & validation** — the game exe is classified by SHA-256 against known builds, then by filename (`vodka.exe`, `minixs.exe`, `victory-amd.exe`, …), corroborated by the package `BUILD.txt` or folder name. Unknown or foreign files are refused.
 2. **Backup first** — every replaced file gets a `xinput1_4.dll.backup-<id>` / `<exe>.backup-<id>` copy in the same folder before anything changes; the `play.cmd` launcher is never touched.
-3. **Exe patching where licensing lives in the exe** — LarpCity (`larp.exe` byte sites + `is_license_valid` fallback), Vodka (`is_license_valid` override) and MiniXS/MiniVI (license-object retargeting) are patched in place when the build is recognised; unrecognised builds fall back to the override patch, always with a backup first.
-4. **Runtime patcher** — the installed proxy DLL's `DllMain` scans the host exe's loaded image on every launch and re-applies the `is_license_valid` override in memory (`mov al,1; ret`). Because this runs each start, an exe update can no longer strip the unlock on Vodka/LarpCity.
+3. **Exe patching where licensing lives in the exe** — LarpCity (`larp.exe` byte sites + `is_license_valid` fallback), Vodka (`is_license_valid` override), MiniXS/MiniVI (license-object retargeting) and Victory Bogdy (license-object retargeting, code-shape signatures with wildcard displacements) are patched in place when the build is recognised; unrecognised builds fall back to the override patch, always with a backup first.
+4. **Runtime patcher** — the installed proxy DLL's `DllMain` scans the host exe's loaded image on every launch and re-applies the `is_license_valid` override in memory (`mov al,1; ret`). Because this runs each start, an exe update can no longer strip the unlock on Vodka/LarpCity/Victory Bogdy.
 5. **Controller proxy** — the DLL exports all standard XInput functions by name at their original ordinals (2–8: GetState, SetState, GetCapabilities, Enable, GetAudioDeviceIds, GetBatteryInformation, GetKeystroke) and resolves each call against the companion `unlocker_original.dll`, then the system XInput DLL, then your configured joystick slot (`gimzzy_controller_slot.txt`).
 
 ## Installation
@@ -76,7 +77,7 @@ The installer auto-detects a matching folder in your Documents, Desktop, Downloa
 2. Close the game, then double-click the installer.
 3. **Choose your game folder** — the auto-detected folder is pre-filled; use *Browse…* to pick another one.
 4. **Pick your controller** — select the joystick number (usually `0`). Not sure? Click *Check controller* and move your sticks/buttons; the diagnostic shows live readings and the joystick index.
-5. **Confirm and play** — click *Install + controller*, confirm, then start the game with your existing launcher (`play.cmd`, LarpCity/larp-amd launcher, Vodka launcher, MiniXS, …).
+5. **Confirm and play** — click *Install + controller*, confirm, then start the game with your existing launcher (`play.cmd`, LarpCity/larp-amd launcher, Vodka launcher, MiniXS, the Victory Bogdy launcher, …).
 
 No administrator rights are required, but the selected folder must be writable.
 
@@ -89,12 +90,16 @@ No administrator rights are required, but the selected folder must be writable.
 | `UltimateVintageUnlocker.exe --restore-larp-backup <game-or-bin-folder>` | Restore the pristine `larp.exe` from its newest backup (patched exe is backed up first). |
 | `UltimateVintageUnlocker.exe --patch-minixs-exe <game-or-bin-folder>` | Patch `MiniXS.exe`/`MiniVI.exe` license references in place. |
 | `UltimateVintageUnlocker.exe --restore-minixs-backup <game-or-bin-folder>` | Restore the pristine MiniXS/MiniVI exe from its newest backup. |
+| `UltimateVintageUnlocker.exe --patch-victory-exe <victory-bogdy-folder>` | Patch the Victory Bogdy runner exe (`victory-amd.exe` and the other profiles) license references in place. |
+| `UltimateVintageUnlocker.exe --restore-victory-backup <victory-bogdy-folder>` | Restore the pristine Victory Bogdy runner exe from its newest backup. |
 
 ```powershell
 UltimateVintageUnlocker.exe --patch-larpcity-exe <game-or-bin-folder>
 UltimateVintageUnlocker.exe --restore-larp-backup <game-or-bin-folder>
 UltimateVintageUnlocker.exe --patch-minixs-exe <game-or-bin-folder>
 UltimateVintageUnlocker.exe --restore-minixs-backup <game-or-bin-folder>
+UltimateVintageUnlocker.exe --patch-victory-exe <victory-bogdy-folder>
+UltimateVintageUnlocker.exe --restore-victory-backup <victory-bogdy-folder>
 UltimateVintageUnlocker.exe --check-controller 15
 ```
 
@@ -108,6 +113,7 @@ Every replaced file is backed up first (`xinput1_4.dll.backup-<id>` in the same 
 - **Restore original unlocker** — reinstall the bundled unlocker DLL (controller proxy disabled).
 - **Disable unlocker** — move the exact bundled unlocker DLL into a backup.
 - **Restore original larp.exe** — put back the pristine `larp.exe` from the newest `larp.exe.backup-<id>` (LarpCity; the patched exe is backed up first). For Vodka, rename `vodka.exe.backup-<id>` back to `vodka.exe` to undo.
+- **Restore original Victory exe** — put back the pristine Victory Bogdy runner from the newest `victory-amd.exe.backup-<id>` (the patched exe is backed up first).
 
 ## Controller diagnostic
 
@@ -137,12 +143,12 @@ The hash only proves your file matches the published one — it says nothing abo
 
 | Problem | Fix |
 | --- | --- |
-| **Folder rejected** | Pick the `bin` folder containing `larp.exe` (or the folder containing `vodka.exe` / `MiniXS.exe`). The installer validates the folder and refuses anything that is not a supported layout. |
+| **Folder rejected** | Pick the `bin` folder containing `larp.exe` (or the folder containing `vodka.exe` / `MiniXS.exe` / `victory-amd.exe`). The installer validates the folder and refuses anything that is not a supported layout. |
 | **File-in-use / permission error** | Close the game and make sure your account can write to the selected folder. |
 | **"Already installed"** | The DLL in the folder already matches the bundled one; nothing was changed. The controller slot can still be updated. |
 | **Controller not recognised in game** | Make sure you are on v2.0.7 or newer (the proxy now exports the full XInput surface SDL3/LarpCity need), then rerun the installer and re-check the joystick number with *Check controller*. Device numbers can shift when devices are reconnected. |
 | **Controller shows in the diagnostic but not in game** | The diagnostic reads Windows APIs, not the game; a detected device is not a guarantee of in-game support. Try a different slot number, and verify the game folder actually contains the installed `xinput1_4.dll` + `unlocker_original.dll`. |
-| **After a game update** | Updates may overwrite `bin` files — rerun the installer. On Vodka and LarpCity the runtime patcher re-applies the unlock in memory every launch, so an exe-only update no longer strips it. |
+| **After a game update** | Updates may overwrite `bin` files — rerun the installer. On Vodka, LarpCity and Victory Bogdy the runtime patcher re-applies the unlock in memory every launch (when its proxy DLL is loaded), so an exe-only update no longer strips it. |
 | **Windows SmartScreen warning** | Expected for unsigned binaries. Verify the SHA-256 above, then choose *More info → Run anyway* only if you trust the source. |
 
 ## Build from source
