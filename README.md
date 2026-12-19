@@ -26,6 +26,7 @@ A single native Windows executable (written in Rust) that installs the supplied 
 
 - [Features](#features)
 - [Supported runners](#supported-runners)
+- [Version compatibility](#version-compatibility)
 - [How it works](#how-it-works)
 - [Installation](#installation)
 - [Command-line reference](#command-line-reference)
@@ -61,7 +62,32 @@ A single native Windows executable (written in Rust) that installs the supplied 
 | MiniXS / MiniVI | Folder containing `MiniXS.exe` or `MiniVI.exe` | License-object references patched in the exe (v2.1.1, v2.1.2 and v2.2.1 supported; original backed up as `MiniXS.exe.backup-<id>`) — undo via **Recovery → Restore original MiniXS.exe** or `--restore-minixs-backup` | Proxy DLL beside the exe |
 | Victory Bogdy | Launcher version folder containing `victory-amd.exe` (also `victory.exe`, `victory-nvidia.exe`, `victory-intel.exe`) | `is_license_valid` licence-object references patched in the runner exe (v1.4.0, v2.2.0, v2.3.0, v2.4.0 and v2.5.0 verified; original backed up as `victory-amd.exe.backup-<id>`) — undo via **Recovery → Restore original Victory exe** or `--restore-victory-backup` | Proxy DLL beside the runner exe (full XInput surface, SDL3-compatible) |
 
+> **Release vs. source:** the version column above describes the source tree on `main`. The v2.0.11 release predates Victory Bogdy support — its folder check accepts only the `larp.exe` and `MiniXS.exe` markers, so a Victory Bogdy build folder is rejected with *Unrecognised build*. Victory Bogdy support exists in the source on `main` but has no tagged release yet.
+
 The installer auto-detects a matching folder in your Documents, Desktop, Downloads and Program Files folders, plus the active Victory Bogdy build under `%LOCALAPPDATA%\VIctoryBogdy\launcher\versions`, and validates every selection before touching any file. You can pick either the top game folder (e.g. `…\Larp`) or its `bin` folder — the installer resolves both and shows which executable and runner it detected.
+
+## Version compatibility
+
+Which runner each installer build can actually patch. The released builds and the source tree on `main` do not support the same set.
+
+| Installer build | Gimzzy-Larp / CNF Larp / larp-amd | LarpCity | Vodka | MiniXS / MiniVI | Victory Bogdy |
+| --- | --- | --- | --- | --- | --- |
+| v2.0.7 – v2.0.11 (released) | Yes | Yes | Yes | v2.1.1 only | **No** — folder rejected as *Unrecognised build* |
+| `main` (untagged) | Yes | Yes | Yes | v2.1.1, v2.1.2, v2.2.1 | v1.4.0, v2.2.0, v2.3.0, v2.4.0, v2.5.0 |
+
+A released build has no `--patch-victory-exe` flag and no `victory*.exe` folder marker, so pointing it at a Victory Bogdy build folder fails the folder check before any file is touched. Victory Bogdy support is merged on `main` but has no tagged release yet.
+
+### Auto-detection order
+
+The wizard pre-fills a folder by testing candidates in this order, returning on the first that validates:
+
+1. The installer's own folder, and its `bin` subfolder.
+2. The active Victory Bogdy build under `%LOCALAPPDATA%\VIctoryBogdy\launcher\versions`.
+3. Any other version under that `versions` folder.
+4. `%USERPROFILE%\Desktop`, then `Documents`, then `Downloads`.
+5. `C:\Program Files`, then `C:\Program Files (x86)`.
+
+Each root is tested as itself, as its `bin` subfolder, and as each of its immediate subdirectories. A folder validates when it holds a known marker executable (`larp.exe`, `larpcity.exe`, `gimzzy.exe`, `cnf.exe`, `vodka.exe`, `MiniXS.exe`, `MiniVI.exe`, or a `victory*.exe` profile) or, as a fallback, **any** `.exe`. That fallback is why an unrelated tool folder such as `C:\Program Files\CMake\bin` can be suggested — use *Browse...* to pick the real game folder.
 
 ## How it works
 
@@ -94,16 +120,18 @@ No administrator rights are required, but the selected folder must be writable.
 | `UltimateVintageUnlocker.exe --restore-victory-backup <victory-bogdy-folder>` | Restore the pristine Victory Bogdy runner exe from its newest backup. |
 
 ```powershell
-UltimateVintageUnlocker.exe --patch-larpcity-exe <game-or-bin-folder>
-UltimateVintageUnlocker.exe --restore-larp-backup <game-or-bin-folder>
-UltimateVintageUnlocker.exe --patch-minixs-exe <game-or-bin-folder>
-UltimateVintageUnlocker.exe --restore-minixs-backup <game-or-bin-folder>
-UltimateVintageUnlocker.exe --patch-victory-exe <victory-bogdy-folder>
-UltimateVintageUnlocker.exe --restore-victory-backup <victory-bogdy-folder>
+UltimateVintageUnlocker.exe --patch-larpcity-exe "C:\Games\Larp\bin"
+UltimateVintageUnlocker.exe --restore-larp-backup "C:\Games\Larp\bin"
+UltimateVintageUnlocker.exe --patch-minixs-exe "C:\Games\MiniXS"
+UltimateVintageUnlocker.exe --restore-minixs-backup "C:\Games\MiniXS"
+UltimateVintageUnlocker.exe --patch-victory-exe "$env:LOCALAPPDATA\VIctoryBogdy\launcher\versions\v2.5.0"
+UltimateVintageUnlocker.exe --restore-victory-backup "$env:LOCALAPPDATA\VIctoryBogdy\launcher\versions\v2.5.0"
 UltimateVintageUnlocker.exe --check-controller 15
 ```
 
 Notes: `--flag=<path>` works as well as `--flag <path>`, and the path may be the game folder, its `bin` folder, or the exe file itself. Set `LARP_NO_PAUSE=1` to skip the "Press Enter" pause in diagnostic/CLI windows.
+
+> **PowerShell:** the `<...>` forms in the table above are placeholders, not literal syntax. PowerShell reserves `<` for future redirection and fails with `The '<' operator is reserved for future use`. Always substitute a real, quoted path as in the example block. There is no `--help` flag: an unrecognised flag such as `--help` is ignored and the graphical wizard opens instead.
 
 ## Recovery
 
@@ -123,7 +151,7 @@ Run `UltimateVintageUnlocker.exe --check-controller [seconds]` (1–120, default
 
 | File | SHA-256 |
 | --- | --- |
-| `UltimateVintageUnlocker.exe` (v2.0.8 installer) | `5C79E134C24355550F04F282E61B24005D372CEAD670B2485F7233A0692EFBFF` |
+| `UltimateVintageUnlocker.exe` (v2.0.11 installer) | `F02051691306D57BAFD28E3F7626C89A591CE2107A77E527BDDDBBF13AB4ED5E` |
 | Bundled unlocker DLL (`xinput1_4.dll`) | `9DFEAE0B32A3E39377906707148235792CB167432911CAC60360B05D69533ECF` |
 | Controller-proxy DLL (`proxy/xinput1_4.dll`, installed with controller support) | `2F080DCC3B116133003AEBB59D2F94A6767907E85B5A4AC41F7AA6C45AA5023A` |
 
@@ -150,6 +178,9 @@ The hash only proves your file matches the published one — it says nothing abo
 | **Controller shows in the diagnostic but not in game** | The diagnostic reads Windows APIs, not the game; a detected device is not a guarantee of in-game support. Try a different slot number, and verify the game folder actually contains the installed `xinput1_4.dll` + `unlocker_original.dll`. |
 | **After a game update** | Updates may overwrite `bin` files — rerun the installer. On Vodka, LarpCity and Victory Bogdy the runtime patcher re-applies the unlock in memory every launch (when its proxy DLL is loaded), so an exe-only update no longer strips it. |
 | **Windows SmartScreen warning** | Expected for unsigned binaries. Verify the SHA-256 above, then choose *More info → Run anyway* only if you trust the source. |
+| **`The '<' operator is reserved for future use`** | You pasted a `<placeholder>` from the command-line table into PowerShell. Substitute a real quoted path, e.g. `--patch-larpcity-exe "C:\Games\Larp\bin"`. |
+| **A flag opens the GUI instead of running** | The flag is not recognised by your build and was ignored, so the wizard started. `--help` is not implemented; check the flag against the table for your installer version. |
+| **Auto-detect picks a wrong folder (e.g. `C:\Program Files\CMake\bin`)** | The detector accepts any `.exe` as a fallback marker, so unrelated tool folders can match. Use *Browse...* to select the real game folder instead of the pre-filled suggestion. |
 
 ## Build from source
 

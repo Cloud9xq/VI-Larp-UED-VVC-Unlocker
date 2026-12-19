@@ -45,7 +45,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy reveal">
-          <span class="eyebrow"><span class="dot"></span> <span id="version-tag">v2.0.8</span> · Native Rust installer</span>
+          <span class="eyebrow"><span class="dot"></span> <span id="version-tag">v2.0.11</span> · Native Rust installer</span>
           <h1>Unlock everything<br>in <span class="grad">one click.</span></h1>
           <p class="lead">Installs the Ultimate Edition unlock, the Vintage Vice City Pack and controller support into your existing game folder. On Vodka, LarpCity and Victory Bogdy, the unlock is re-applied in memory at every launch, so executable updates cannot strip it. Launch the game the way you always do.</p>
           <div class="cta-row">
@@ -137,7 +137,7 @@
         <article class="card reveal">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
           <h3>Automatic detection</h3>
-          <p>Finds your game folder in Documents, Desktop, Downloads and Program Files — plus the active Victory Bogdy build under <code>%LOCALAPPDATA%</code> — including renamed folders and `<code>bin</code>` layouts you might not expect.</p>
+          <p>Finds your game folder in Documents, Desktop, Downloads and Program Files — plus the active Victory Bogdy build under <code>%LOCALAPPDATA%</code> — including renamed folders and <code>bin</code> layouts you might not expect.</p>
         </article>
         <article class="card reveal">
           <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg></div>
@@ -181,6 +181,12 @@
       <p class="note reveal">Game updates may overwrite files in <code>bin</code> — if the unlock disappears after an update, just rerun the installer.</p>
       <p class="note reveal"><strong>MiniXS / MiniVI:</strong> setup patches <code>MiniXS.exe</code> in place (v2.1.1, v2.1.2 and v2.2.1 supported; original backed up as <code>MiniXS.exe.backup-&lt;id&gt;</code>) — retargeting the license objects from the offline console to the valid tag — plus the controller DLL beside it. Use <strong>Recovery → Restore original MiniXS.exe</strong> to undo. Unrecognised builds get controller support only.</p>
       <p class="note reveal"><strong>Victory Bogdy:</strong> setup retargets the two license loads in the runner exe (<code>victory-amd.exe</code> and the other profiles; v1.4.0, v2.2.0, v2.3.0, v2.4.0 and v2.5.0 supported; original backed up as <code>victory-amd.exe.backup-&lt;id&gt;</code>) so packages and durables resolve to the valid license object, plus the controller DLL beside it. Use <strong>Recovery → Restore original Victory exe</strong> to undo. Unrecognised builds get controller support only.</p>
+      <p class="note reveal"><strong>Release vs. source:</strong> the supported-version lists above describe the source tree on <code>main</code>. The v2.0.11 release predates Victory Bogdy support — its folder check accepts only the <code>larp.exe</code> and <code>MiniXS.exe</code> markers, so a Victory Bogdy build folder is rejected with <em>Unrecognised build</em>. Victory Bogdy support exists in the source on <code>main</code> but has no tagged release yet.</p>
+      <div class="cli-box reveal">
+        <div class="cli-row"><code>v2.0.7 – v2.0.11 (released)</code><span>Gimzzy-Larp, CNF Larp, larp-amd, LarpCity, Vodka, MiniXS/MiniVI v2.1.1. <strong>No Victory Bogdy</strong> — the folder is rejected as <em>Unrecognised build</em>.</span></div>
+        <div class="cli-row"><code>main (untagged)</code><span>All of the above, plus MiniXS/MiniVI v2.1.2 and v2.2.1, and Victory Bogdy v1.4.0, v2.2.0, v2.3.0, v2.4.0 and v2.5.0.</span></div>
+      </div>
+      <p class="note reveal"><strong>Auto-detection order:</strong> the installer's own folder, then the active Victory Bogdy build under <code>%LOCALAPPDATA%\VIctoryBogdy\launcher\versions</code>, then any other version there, then <code>Desktop</code>, <code>Documents</code> and <code>Downloads</code>, then <code>C:\Program Files</code> and <code>C:\Program Files (x86)</code>. Each root is tested as itself, as its <code>bin</code> subfolder, and as each immediate subdirectory. A folder qualifies on a known marker exe or, as a fallback, <strong>any</strong> <code>.exe</code> — which is why an unrelated folder such as <code>C:\Program Files\CMake\bin</code> can be suggested. Use <em>Browse...</em> to override it.</p>
     </section>
 
     <!-- How it works -->
@@ -208,7 +214,8 @@
         <div class="cli-row"><code>--patch-victory-exe &lt;folder&gt;</code><span>Patch the license references in the Victory Bogdy runner exe in place.</span></div>
         <div class="cli-row"><code>--restore-victory-backup &lt;folder&gt;</code><span>Restore the pristine Victory Bogdy runner exe from its newest backup.</span></div>
       </div>
-      <p class="note reveal">Set <code>LARP_NO_PAUSE=1</code> to skip the “Press Enter” pause in CLI windows.</p>
+      <p class="note reveal">Set <code>LARP_NO_PAUSE=1</code> to skip the "Press Enter" pause in CLI windows.</p>
+      <p class="note reveal"><strong>PowerShell:</strong> the <code>&lt;folder&gt;</code> forms above are placeholders, not literal syntax — PowerShell reserves <code>&lt;</code> and fails with <em>The '&lt;' operator is reserved for future use</em>. Substitute a real quoted path, e.g. <code>--patch-larpcity-exe "C:\Games\Larp\bin"</code>. There is no <code>--help</code> flag: an unrecognised flag is ignored and the wizard opens instead.</p>
     </section>
 
     <!-- Safety -->
@@ -222,9 +229,9 @@
         </article>
         <article class="card reveal">
           <h3>Verify your download</h3>
-          <p>SHA-256 of <code>UltimateVintageUnlocker.exe</code> (v2.0.8):</p>
+          <p>SHA-256 of <code>UltimateVintageUnlocker.exe</code> (v2.0.11):</p>
           <div class="hash-box">
-            <code id="exe-hash">5C79E134C24355550F04F282E61B24005D372CEAD670B2485F7233A0692EFBFF</code>
+            <code id="exe-hash">F02051691306D57BAFD28E3F7626C89A591CE2107A77E527BDDDBBF13AB4ED5E</code>
             <button class="btn btn-ghost btn-sm" id="copy-hash" type="button">Copy</button>
           </div>
           <p class="small">Check with <code>Get-FileHash .\UltimateVintageUnlocker.exe -Algorithm SHA256</code> in PowerShell. The hash proves the file matches the published one — not that it is safe.</p>
